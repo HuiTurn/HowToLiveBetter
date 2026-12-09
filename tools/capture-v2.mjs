@@ -63,10 +63,29 @@ async function recover() {
   await connect();
 }
 
+/** 去掉模拟器截图四角的黑角（#29292A），裁成透明圆角 + 1px 浅描边 */
+function cleanCorners(p) {
+  try {
+    const tl = execFileSync('magick', [p, '-format', '%[hex:u.p{0,0}]', 'info:'], { encoding: 'utf8' }).trim();
+    if (tl !== '29292A') return;
+    const [w, h] = execFileSync('magick', [p, '-format', '%w %h', 'info:'], { encoding: 'utf8' })
+      .trim().split(' ').map(Number);
+    execFileSync('magick', [
+      p,
+      '(', '+clone', '-alpha', 'extract', '-fill', 'black', '-colorize', '100%',
+      '-fill', 'white', '-draw', `roundrectangle 1,1 ${w - 2},${h - 2} 28,28`, ')',
+      '-alpha', 'off', '-compose', 'CopyOpacity', '-composite',
+      '-fill', 'none', '-stroke', 'rgba(0,0,0,0.10)', '-strokewidth', '1',
+      '-draw', `roundrectangle 1.5,1.5 ${(w - 2.5).toFixed(1)},${(h - 2.5).toFixed(1)} 27.5,27.5`,
+      `PNG32:${p}`,
+    ]);
+  } catch { /* ImageMagick 不可用时跳过 */ }
+}
+
 /** 截图带重试：滚动后 DevTools 偶发空错 */
 async function shot(p) {
   for (let i = 0; i < 4; i++) {
-    try { await miniProgram.screenshot({ path: p }); return; } catch (e) { await sleep(800); }
+    try { await miniProgram.screenshot({ path: p }); cleanCorners(p); return; } catch (e) { await sleep(800); }
   }
   throw new Error('screenshot 重试耗尽: ' + p);
 }

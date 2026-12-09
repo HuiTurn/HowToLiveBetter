@@ -16,7 +16,7 @@
   <img src="docs/images/qrcode.jpg" width="200" alt="人生指南库小程序码" />  
 </p>
 
-界面截图（更多页面见 [docs/images/v2-shots/](docs/images/v2-shots/)）：
+界面截图（[更多页面](docs/images/v2-shots/)）：
 
 <p align="center">  
   <img src="docs/images/v2-shots/01-reco.png" width="24%" alt="为我推荐" />  
