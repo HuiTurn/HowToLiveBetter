@@ -63,20 +63,47 @@ async function recover() {
   await connect();
 }
 
-/** 去掉模拟器截图四角的黑角（#29292A），裁成透明圆角 + 1px 浅描边 */
+/** 去掉模拟器截图四角的黑角（#29292A），裁成透明圆角并套上极简手机边框 */
 function cleanCorners(p) {
   try {
     const tl = execFileSync('magick', [p, '-format', '%[hex:u.p{0,0}]', 'info:'], { encoding: 'utf8' }).trim();
     if (tl !== '29292A') return;
     const [w, h] = execFileSync('magick', [p, '-format', '%w %h', 'info:'], { encoding: 'utf8' })
       .trim().split(' ').map(Number);
+    // 先抹掉顶部灵动岛黑块（从紧邻左侧取 1px 竖条横拉覆盖，兼容纯色与纵向渐变）再裁透明圆角
+    const islandLeft = Math.round(w * 0.36);
+    const islandW = Math.round(w * 0.28);
     execFileSync('magick', [
       p,
+      '(', '+clone', '-crop', `1x36+${islandLeft - 2}+8`, '+repage', '-scale', `${islandW}x36!`, ')',
+      '-geometry', `+${islandLeft}+8`, '-composite',
       '(', '+clone', '-alpha', 'extract', '-fill', 'black', '-colorize', '100%',
       '-fill', 'white', '-draw', `roundrectangle 1,1 ${w - 2},${h - 2} 28,28`, ')',
       '-alpha', 'off', '-compose', 'CopyOpacity', '-composite',
-      '-fill', 'none', '-stroke', 'rgba(0,0,0,0.10)', '-strokewidth', '1',
-      '-draw', `roundrectangle 1.5,1.5 ${(w - 2.5).toFixed(1)},${(h - 2.5).toFixed(1)} 27.5,27.5`,
+      `PNG32:${p}`,
+    ]);
+    // 再套极简深色手机边框 + 柔和阴影
+    const padX = 17;
+    const padTop = 14;
+    const padBottom = 22;
+    const bezel = 10;
+    const cw = w + (bezel + padX) * 2;
+    const ch = h + bezel * 2 + padTop + padBottom;
+    const bx1 = padX;
+    const by1 = padTop;
+    const bx2 = cw - padX - 1;
+    const by2 = ch - padBottom - 1;
+    execFileSync('magick', [
+      '-size', `${cw}x${ch}`, 'xc:none',
+      '(', '-size', `${cw}x${ch}`, 'xc:none',
+      '-fill', '#1C1C1E', '-draw', `roundrectangle ${bx1},${by1} ${bx2},${by2} 38,38`,
+      '-background', 'black', '-shadow', '26x7+0+6', ')',
+      '-geometry', '+0+0', '-composite',
+      '-fill', '#3E3E42', '-draw', `roundrectangle ${bx1 - 1},${by1 - 1} ${bx2 + 1},${by2 + 1} 39,39`,
+      '-fill', '#1C1C1E', '-draw', `roundrectangle ${bx1 + 1},${by1 + 1} ${bx2 - 1},${by2 - 1} 37,37`,
+      p, '-geometry', `+${bx1 + bezel}+${by1 + bezel}`, '-composite',
+      '-fill', 'none', '-stroke', 'rgba(255,255,255,0.09)', '-strokewidth', '1',
+      '-draw', `roundrectangle ${bx1 + 0.5},${by1 + 0.5} ${bx2 - 0.5},${by2 - 0.5} 37.5,37.5`,
       `PNG32:${p}`,
     ]);
   } catch { /* ImageMagick 不可用时跳过 */ }
